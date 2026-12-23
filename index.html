@@ -625,7 +625,7 @@
     c.colSrcK = { animals: 0, land: 0, other: 0 }; S.outgoing.forEach(function (x) { c.colSrcK[srcOf(x)] += num(x.kwd); });
     var eck = {}; S.expenses.forEach(function (x) { var k = x.category || 'أخرى'; eck[k] = (eck[k] || 0) + num(x.kwd); });
     c.expCat.forEach(function (e) { e.k = eck[e.n] || 0; });
-    c.gapsOut = S.expenses.filter(function (x) { return num(x.amount) > 0 && !(num(x.kwd) > 0); }).length + S.incoming.filter(function (x) { return num(x.paid) > 0 && !(num(x.kwd) > 0); }).length +
+    c.gapsOut = S.expenses.filter(function (x) { return x.category !== 'فرق كسور' && num(x.amount) > 0 && !(num(x.kwd) > 0); }).length + S.incoming.filter(function (x) { return num(x.paid) > 0 && !(num(x.kwd) > 0); }).length +
       S.payroll.filter(function (x) { return x.paid === 'yes' && netOf(x) > 0 && !(num(x.kwd) > 0); }).length + S.outgoing.filter(function (x) { return num(x.collected) > 0 && !(num(x.kwd) > 0); }).length +
       S.debts.filter(function (x) { return !isTr(x) && x.status === 'paid' && num(x.amount) > 0 && !(num(x.kwd) > 0); }).length;
     var ps = partners(), tot = 0;
@@ -737,8 +737,8 @@
   }
   function viewHome(c) {
     if (!state.settings) return state.loaded.settings ? viewSetupNeeded() : '<div class="empty">جارٍ التحميل…</div>';
-    var h = reqBanner() + backupReminder() + activityBanner() + '<div class="hero"><div class="lbl">رصيد صندوق المزرعة الآن</div><div class="big">' + (c.fundingKwd > 0 ? '<span class="num">' + (c.cashK < 0 ? '-' : '') + fmtN(Math.abs(c.cashK), 3) + '</span><small>د.ك</small>' : N(c.cash) + '<small>' + esc(cur()) + '</small>') + '</div>' +
-      (c.fundingKwd > 0 ? '<div style="font-size:15px;opacity:.9;margin-top:2px">' + N(c.cash) + ' ' + esc(cur()) + '</div>' : '') +
+    var h = reqBanner() + backupReminder() + activityBanner() + '<div class="hero"><div class="lbl">رصيد صندوق المزرعة الآن</div><div class="big">' + N(c.cash) + '<small>' + esc(cur()) + '</small></div>' +
+      (c.fundingKwd > 0 ? '<div style="font-size:15px;opacity:.9;margin-top:2px"><span class="num">' + (c.cashK < 0 ? '-' : '') + fmtN(Math.abs(c.cashK), 3) + '</span> د.ك</div>' : '') +
       '<div class="row"><span>إجمالي التمويل <b>' + (c.fundingKwd > 0 ? fmtN(c.fundingKwd, 3) + ' د.ك' : N(c.funding) + ' ' + esc(cur())) + '</b>' + (c.fundingKwd > 0 ? ' <small>(' + N(c.funding) + ' ' + esc(cur()) + ')</small>' : '') + '</span><span>المحصّل من المبيعات <b>' + (c.collectedK > 0 ? fmtN(c.collectedK, 3) + ' د.ك' : N(c.collected)) + '</b></span></div>' + (c.gapsOut > 0 ? '<div style="font-size:12px;opacity:.85;margin-top:8px">' + c.gapsOut + ' سجل بلا مقابل بالدينار فلا يدخل في رصيد الدينار.</div>' : '') + '</div>';
     if (totalRecords() === 0) h += '<div class="note" style="margin-top:12px">لا توجد سجلات بعد. اضغط زر <b>+</b> وابدأ بتسجيل تمويل كل شريك.</div>';
     h += '<div class="grid">' +
@@ -901,7 +901,7 @@
       (c.incPaid > 0.005 ? row('− مشتريات الوارد (المدفوع)', c.incPaid, c.incPaidK, 'bad') : '') +
       (c.salPaid > 0.005 ? row('− رواتب مصروفة', c.salPaid, c.salPaidK, 'bad') : '') +
       (c.debtPaidOut > 0.005 ? row('− ديون تم سدادها', c.debtPaidOut, c.debtPaidOutK, 'bad') : '') +
-      '<div class="t"><span>رصيد الصندوق</span>' + dv(c.cash, c.cashK) + '</div></div></div>' +
+      '<div class="t"><span>رصيد الصندوق</span><span class="dv">' + N(c.cash) + ' ' + esc(cur()) + (c.fundingKwd > 0 ? '<small>' + (c.cashK < 0 ? '-' : '') + fmtN(Math.abs(c.cashK), 3) + ' د.ك</small>' : '') + '</span></div></div></div>' +
       (c.gapsOut > 0 ? '<p class="small muted">يوجد ' + c.gapsOut + ' سجل بلا مقابل بالدينار، فلا يدخل في أرقام الدينار. افتحه وأضف ما يعادله بالدينار وسعر الصرف وقت التسجيل.</p>' : '') +
       '<p class="small muted">كل مبلغ يُسجَّل بسعر الصرف وقت تسجيله، ولا يوجد سعر موحّد على كل السجلات. المبيعات تدخل الصندوق بقدر ما تم تحصيله فقط.</p>';
     return h;
@@ -1441,8 +1441,15 @@
       if (f.t === 'money' || f.t === 'qty') d[f.k] = v === '' ? '' : num(v); else d[f.k] = v;
     }); return d;
   }
+  function fxToggle() {
+    if (!cur_edit || cur_edit.type !== 'expenses') return;
+    var cat = $('f_category'), r = $('f_rate'); if (!cat || !r) return;
+    var box = r.closest('.two'), off = cat.value === 'فرق كسور';
+    if (box) { box.style.display = off ? 'none' : ''; if (off) { r.value = ''; $('f_kwd').value = ''; } }
+  }
   function updateCalc(ev) {
     if (!cur_edit) return;
+    fxToggle();
     if (cur_edit.type === 'funding' && ev && ev.target && (ev.target.id === 'f_kwd' || ev.target.id === 'f_rate')) {
       var kw = num($('f_kwd').value), rt = num($('f_rate').value);
       if (kw > 0 && rt > 0) $('f_amount').value = String(Math.round(kw * rt * 100) / 100);
