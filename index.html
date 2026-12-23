@@ -603,7 +603,7 @@
       if (x.paid === 'yes') { var pd = x.paidDate || x.date || ''; if (pd > c.lastPaid) c.lastPaid = pd; } else c.overdue++;
     });
     c.waste = sum(S.waste, function (x) { return num(x.qty) * num(x.unitCost); });
-    var dOn = S.debts.filter(function (x) { return x.kind !== 'tofarm'; }), dTo = S.debts.filter(function (x) { return x.kind === 'tofarm'; });
+    var dOn = debtList().filter(function (x) { return x.kind !== 'tofarm'; }), dTo = debtList().filter(function (x) { return x.kind === 'tofarm'; });
     c.debtOwed = sum(dOn, function (x) { return x.status === 'paid' ? 0 : num(x.amount); });
     c.debtDue = sum(dTo, function (x) { return x.status === 'paid' ? 0 : num(x.amount); });
     c.debtPaidOut = sum(dOn, function (x) { return x.status === 'paid' ? num(x.amount) : 0; });
@@ -623,12 +623,18 @@
       p.shareKwd = c.totalPaidKwd * p.ratio / 100; p.diffKwd = p.paidKwd - p.shareKwd;
       p.share = tot * p.ratio / 100; p.diff = p.paid - p.share; p.profit = c.net * p.ratio / 100; p.salShare = c.salTotal * p.ratio / 100; p.salDueShare = c.salDue * p.ratio / 100;
       p.owedToMe = []; p.iOwe = [];
+      var TRs = trList();
+      p.sent = sum(TRs, function (x) { return x.from === p.name ? num(x.amount) : 0; }); p.recv = sum(TRs, function (x) { return x.to === p.name ? num(x.amount) : 0; });
+      p.sentK = sum(TRs, function (x) { return x.from === p.name ? num(x.kwd) : 0; }); p.recvK = sum(TRs, function (x) { return x.to === p.name ? num(x.kwd) : 0; });
+      p.settled = p.sent - p.recv; p.settledK = p.sentK - p.recvK;
+      p.diff += p.settled; p.diffKwd += p.settledK;
     });
+    function trSum(f, t, k) { return sum(trList(), function (x) { return x.from === f && x.to === t ? num(x[k]) : 0; }); }
     c.pairs = [];
     c.p.forEach(function (P) {
       c.p.forEach(function (Q) {
         if (P === Q) return;
-        var g = P.funded * Q.ratio / 100 - Q.funded * P.ratio / 100, gk = P.fundedKwd * Q.ratio / 100 - Q.fundedKwd * P.ratio / 100;
+        var g = P.funded * Q.ratio / 100 - Q.funded * P.ratio / 100 - trSum(Q.name, P.name, 'amount') + trSum(P.name, Q.name, 'amount'), gk = P.fundedKwd * Q.ratio / 100 - Q.fundedKwd * P.ratio / 100 - trSum(Q.name, P.name, 'kwd') + trSum(P.name, Q.name, 'kwd');
         if (g > 0.005) { var t = { cred: P.name, debt: Q.name, egp: g, kwd: gk }; c.pairs.push(t); P.owedToMe.push(t); Q.iOwe.push(t); }
       });
     });
@@ -700,6 +706,10 @@
       return '<button data-a="tab" data-t="' + it[0] + '"' + (state.tab === it[0] ? ' aria-current="page"' : '') + '>' + icon(it[2]) + (it[0] === 'requests' && badge ? '<span class="bdg">' + badge + '</span>' : '') + '<span>' + it[1] + '</span></button>';
     }).join('');
   }
+  function isTr(x) { return x && x.kind === 'transfer'; }
+  function debtList() { return state.debts.filter(function (x) { return !isTr(x); }); }
+  function trList() { return state.debts.filter(isTr).sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')) || (b.createdAt || 0) - (a.createdAt || 0); }); }
+  function recRows(k) { return k === 'debts' ? debtList() : state[k]; }
   function totalRecords() { return sum(COLLS, function (k) { return state[k].length; }); }
 
   function viewSetupNeeded() {
@@ -746,6 +756,39 @@
       '<div class="t"><span>الربح بعد الرواتب (للمعلومية)</span><span class="' + (c.afterSal > 0.005 ? 'good' : c.afterSal < -0.005 ? 'bad' : '') + '">' + N(c.afterSal) + '</span></div></div>' +
       (c.p.length ? '<details class="how"><summary>نصيب كل شريك من صافي الربح</summary><div class="lines">' + c.p.map(function (p) { return '<div><span>' + esc(p.name) + ' <span class="muted small">(' + fmt(p.ratio) + '%)</span></span><span>' + N(p.profit) + '</span></div>'; }).join('') + '</div></details>' : '') + '</div>';
     return h;
+  }
+  function trHistory() {
+    var L = trList(); if (!L.length) return '';
+    return '<h2>التحويلات المسجّلة</h2><div class="stack">' + L.map(function (x) {
+      return '<div class="card"><div class="prow"><span><b>' + esc(x.from) + '</b> حوّل إلى <b>' + esc(x.to) + '</b><div class="small muted"><span class="num">' + esc(x.date || '') + '</span></div></span><b>' + N(num(x.amount)) + (num(x.kwd) > 0 ? '<div class="small muted" style="font-weight:400">' + kw(num(x.kwd)) + '</div>' : '') + '</b></div>' +
+        (viewer() ? '' : '<button class="paybtn" style="margin-top:10px;background:var(--bad-soft);color:var(--bad);border-color:var(--bad)" data-a="trdel" data-id="' + esc(x.id) + '">إلغاء التحويل</button>') + '</div>';
+    }).join('') + '</div><p class="small muted">التحويلات بين الشركاء لا تؤثر على رصيد الصندوق، وتُخصم من «له / عليه» فقط.</p>';
+  }
+  var trCtx = null;
+  function openTransfer(f, t, v) {
+    var tr = num(state.settings.todayRate), c0 = cache || compute(), rate = tr > 0 ? tr : (c0.avgRate > 0 ? c0.avgRate : 0);
+    trCtx = { f: f, t: t };
+    openSheet(sheetTop('تسجيل تحويل') + '<div class="note"><b>' + esc(f) + '</b> حوّل إلى <b>' + esc(t) + '</b>. يمكنك تعديل المبلغ لو كان التحويل جزءًا من المطلوب.</div>' +
+      '<div class="field"><label for="tf_date">التاريخ</label><input id="tf_date" type="text" data-date="1" inputmode="numeric" dir="ltr" maxlength="10" value="' + today() + '"></div>' +
+      '<div class="field"><label for="tf_amt">المبلغ بالجنيه</label><input id="tf_amt" type="text" inputmode="decimal" data-money="1" autocomplete="off" value="' + esc(fmt(v)) + '"></div>' +
+      '<div class="field"><label for="tf_kwd">ما يقابله بالدينار الكويتي (اختياري)</label><input id="tf_kwd" type="text" inputmode="decimal" data-money="1" autocomplete="off" value="' + (rate > 0 ? esc(fmtN(v / rate, 3)) : '') + '"></div>' +
+      '<div class="err" id="tferr" role="alert"></div><button class="btn" data-a="trsave" id="tfbtn">حفظ التحويل</button>');
+  }
+  async function saveTransfer() {
+    var err = $('tferr'), amt = num($('tf_amt').value), kwd = num($('tf_kwd').value), dt = $('tf_date').value.trim();
+    if (!(amt > 0)) { err.textContent = 'اكتب مبلغ التحويل'; return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dt)) { err.textContent = 'اكتب التاريخ بالشكل YYYY-MM-DD'; return; }
+    $('tfbtn').disabled = true; err.textContent = '';
+    try {
+      var d = { kind: 'transfer', from: trCtx.f, to: trCtx.t, party: 'تحويل من ' + trCtx.f + ' إلى ' + trCtx.t, amount: amt, kwd: kwd > 0 ? kwd : '', date: dt, status: 'paid', paidDate: dt, createdAt: Date.now() };
+      var res = await commit('set', 'debts', dbh.collection('debts').doc().id, d, null, 'add');
+      toast(res === 'requested' ? 'تم إرسال الطلب لموافقة صاحب الصفحة' : 'تم تسجيل التحويل'); closeSheet();
+    } catch (e) { $('tfbtn').disabled = false; err.textContent = 'تعذّر الحفظ، حاول مرة أخرى.'; }
+  }
+  async function delTransfer(id) {
+    var rec = state.debts.filter(function (x) { return x.id === id; })[0]; if (!rec) return;
+    if (!confirm('إلغاء هذا التحويل؟ سيعود المبلغ للحساب بين الشركاء.')) return;
+    try { await commit('delete', 'debts', id, null, stripId(rec), 'delete'); toast('تم إلغاء التحويل'); } catch (e) { toast('تعذّر الإلغاء، حاول مرة أخرى'); }
   }
   function salShares(c) {
     var h = '<h2>الرواتب على الشركاء</h2>';
@@ -809,6 +852,7 @@
       return '<div class="card"><div class="prow"><span class="nm">' + esc(p.name) + ' <span class="muted small">' + fmt(p.ratio) + '%</span></span>' + resBox(p) + '</div><div class="lines">' +
         '<div><span class="muted">موّل للصندوق</span>' + dv(p.paid, p.paidKwd) + '</div>' +
         '<div><span class="muted">حصته من التمويل</span>' + dv(p.share, p.shareKwd) + '</div>' +
+        (Math.abs(p.settled) > 0.005 ? '<div><span class="muted">' + (p.settled > 0 ? 'حوّله للشركاء' : 'استلمه من الشركاء') + '</span>' + dv(Math.abs(p.settled), Math.abs(p.settledK)) + '</div>' : '') +
         pairLines(p) + '</div></div>';
     }).join('') + '</div>' + accountBox(c);
     h += '<h2>التحويلات المقترحة</h2>';
@@ -817,7 +861,8 @@
       '<p class="small muted" style="margin:0 0 8px">' + (tr > 0 ? 'آخر تحديث للسعر: ' + esc(state.settings.rateDate || '') : 'اكتب سعر اليوم ليظهر ما يقابل كل تحويل بالدينار الكويتي.') + '</p>' +
       '<div class="err" id="rateerr" role="alert"></div><button type="submit" class="btn ghost" style="margin-top:0">حفظ سعر اليوم</button></form></div>';
     if (!c.transfers.length) h += '<div class="card empty" style="margin-top:12px"><b>لا توجد تحويلات مطلوبة</b>الحسابات متساوية بين الشركاء حاليًا.</div>';
-    else h += '<div class="stack" style="margin-top:12px">' + c.transfers.map(function (t) { return '<div class="card prow"><span><b>' + esc(t.from) + '</b> يحوّل إلى <b>' + esc(t.to) + '</b></span><b>' + N(t.a) + ' <span class="small muted">' + esc(cur()) + '</span>' + (tr > 0 ? '<div class="small muted" style="font-weight:400">≈ ' + fmtN(t.a / tr, 3) + ' د.ك</div>' : '') + '</b></div>'; }).join('') + '</div>';
+    else h += '<div class="stack" style="margin-top:12px">' + c.transfers.map(function (t) { return '<div class="card"><div class="prow"><span><b>' + esc(t.from) + '</b> يحوّل إلى <b>' + esc(t.to) + '</b></span><b>' + N(t.a) + ' <span class="small muted">' + esc(cur()) + '</span>' + (tr > 0 ? '<div class="small muted" style="font-weight:400">≈ ' + fmtN(t.a / tr, 3) + ' د.ك</div>' : '') + '</b></div>' + (viewer() ? '' : '<button class="paybtn" style="margin-top:10px" data-a="trdo" data-f="' + esc(t.from) + '" data-t="' + esc(t.to) + '" data-v="' + (Math.round(t.a * 100) / 100) + '">تم التحويل</button>') + '</div>'; }).join('') + '</div>';
+    h += trHistory();
     var src = Object.keys(SRC).filter(function (k) { return c.colSrc[k] > 0.005; });
     function row(l, v, cls, sub) { return '<div><span class="' + (sub ? 'muted small' : '') + '">' + l + '</span><span class="' + (cls || '') + '">' + v + '</span></div>'; }
     h += '<h2>حركة صندوق المزرعة</h2><div class="card"><div class="lines" style="margin-top:0">' +
@@ -839,9 +884,9 @@
   function viewRecords() {
     var t = state.recType, T = TYPES[t];
     var h = '<div class="chips" role="group" aria-label="نوع السجل">' + TYPE_KEYS.map(function (k) {
-      return '<button class="chip" data-a="rt" data-t="' + k + '" aria-pressed="' + (k === t) + '">' + TYPES[k].label + ' <span class="num">' + state[k].length + '</span></button>';
+      return '<button class="chip" data-a="rt" data-t="' + k + '" aria-pressed="' + (k === t) + '">' + TYPES[k].label + ' <span class="num">' + recRows(k).length + '</span></button>';
     }).join('') + '</div>';
-    var rows = state[t].slice().sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')) || (b.createdAt || 0) - (a.createdAt || 0); });
+    var rows = recRows(t).slice().sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')) || (b.createdAt || 0) - (a.createdAt || 0); });
     if (!rows.length) return h + '<div class="empty"><b>لا توجد سجلات في «' + T.label + '»</b>' + (viewer() ? '' : 'اضغط + لإضافة أول سجل.') + '</div>';
     if (t === 'payroll') {
       var due = rows.filter(function (x) { return x.paid !== 'yes'; });
@@ -1043,7 +1088,7 @@
     state.expenses.forEach(function (x) { if (nm(x) && num(x.amount) > 0) out.push({ coll: 'expenses', rec: x, amount: num(x.amount), date: x.date, label: x.desc || x.category }); });
     state.incoming.forEach(function (x) { if (nm(x) && num(x.paid) > 0) out.push({ coll: 'incoming', rec: x, amount: num(x.paid), date: x.date, label: x.item }); });
     state.payroll.forEach(function (x) { if (x.paid === 'yes' && nm(x) && netOf(x) > 0) out.push({ coll: 'payroll', rec: x, amount: netOf(x), date: x.paidDate || x.date, label: 'راتب ' + (x.worker || '') }); });
-    state.debts.forEach(function (x) { if (x.kind !== 'tofarm' && x.status === 'paid' && nm(x) && num(x.amount) > 0) out.push({ coll: 'debts', rec: x, amount: num(x.amount), date: x.paidDate || x.date, label: x.party }); });
+    debtList().forEach(function (x) { if (x.kind !== 'tofarm' && x.status === 'paid' && nm(x) && num(x.amount) > 0) out.push({ coll: 'debts', rec: x, amount: num(x.amount), date: x.paidDate || x.date, label: x.party }); });
     return out;
   }
   function migrateCard() {
@@ -1072,7 +1117,7 @@
     var h = '<h2>المديونيات</h2>';
     var addBtn = viewer() ? '' : '<button class="btn ghost" style="margin-top:12px" data-a="form" data-t="debts">إضافة مديونية</button>';
     h += '<div class="grid">' + kpi('ديون على المزرعة (غير مدفوعة)', N(c.debtOwed), c.debtOwed > 0.005 ? 'bad' : '') + kpi('مستحقات لدى الغير (غير مدفوعة)', N(c.debtDue), c.debtDue > 0.005 ? 'good' : '') + '</div>';
-    var rows = state.debts.slice().sort(function (a, b) { return (a.status === 'paid') - (b.status === 'paid') || String(b.date || '').localeCompare(String(a.date || '')); });
+    var rows = debtList().sort(function (a, b) { return (a.status === 'paid') - (b.status === 'paid') || String(b.date || '').localeCompare(String(a.date || '')); });
     if (!rows.length) return h + '<div class="card empty" style="margin-top:12px"><b>لا توجد مديونيات</b>سجّل الديون على المزرعة أو المستحقات لدى الغير.</div>' + addBtn;
     h += '<div class="stack" style="margin-top:12px">' + rows.map(function (d) {
       var paid = d.status === 'paid', to = d.kind === 'tofarm';
@@ -1090,13 +1135,13 @@
     return h;
   }
   async function debtPay(id) {
-    var rec = state.debts.filter(function (x) { return x.id === id; })[0]; if (!rec) return;
+    var rec = debtList().filter(function (x) { return x.id === id; })[0]; if (!rec) return;
     var data = { status: 'paid', paidDate: today() };
     try { await commit('update', 'debts', id, data, stripId(rec), 'pay'); toast(rec.kind === 'tofarm' ? 'تم تسجيل التحصيل' : 'تم تسجيل السداد'); }
     catch (e) { toast('تعذّر الحفظ، حاول مرة أخرى'); }
   }
   async function debtDel(id) {
-    var rec = state.debts.filter(function (x) { return x.id === id; })[0]; if (!rec) return;
+    var rec = debtList().filter(function (x) { return x.id === id; })[0]; if (!rec) return;
     if (!confirm('حذف مديونية «' + (rec.party || '') + '»؟')) return;
     try { await commit('delete', 'debts', id, null, stripId(rec), 'delete'); toast('تم الحذف'); }
     catch (e) { toast('تعذّر الحذف، حاول مرة أخرى'); }
@@ -1501,6 +1546,9 @@
     else if (a === 'wipe') openWipe();
     else if (a === 'dowipe') doWipe();
     else if (a === 'migrate') runMigrate();
+    else if (a === 'trdo') openTransfer(b.getAttribute('data-f'), b.getAttribute('data-t'), num(b.getAttribute('data-v')));
+    else if (a === 'trsave') saveTransfer();
+    else if (a === 'trdel') delTransfer(b.getAttribute('data-id'));
     else if (a === 'debtpay') debtPay(b.getAttribute('data-id'));
     else if (a === 'debtdel') debtDel(b.getAttribute('data-id'));
     else if (a === 'noop') { }
