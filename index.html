@@ -498,15 +498,17 @@
       { k: 'method', t: 'text', l: 'طريقة الدفع' },
       { k: 'note', t: 'text', l: 'ملاحظات' }],
       title: function (d) { return d.partner; }, meta: function (d) { return [num(d.kwd) > 0 ? fmtN(num(d.kwd), 3) + ' د.ك' + (num(d.rate) > 0 ? ' × ' + fmtN(num(d.rate), 4) : '') : '', d.method, d.note]; },
-      val: function (d) { return { v: num(d.amount), cur: 1, cls: 'good' }; } },
+      val: function (d) { return { v: num(d.amount), k: num(d.kwd), cur: 1, cls: 'good' }; } },
     expenses: { label: 'مصروف', hint: 'ري، كهرباء، صيانة، نقل…', fields: [
       { k: 'date', t: 'date', l: 'التاريخ', req: 1 },
       { k: 'category', t: 'select', l: 'الفئة', opts: function () { return CATS; }, req: 1 },
       { k: 'desc', t: 'text', l: 'البيان' },
-      { k: 'amount', t: 'money', l: 'المبلغ', req: 1 },
+      { k: 'amount', t: 'money', l: 'المبلغ بالجنيه', req: 1 },
+      { k: 'rate', t: 'money', l: 'سعر الصرف وقت التسجيل (جنيه لكل دينار)', half: 1 },
+      { k: 'kwd', t: 'money', l: 'ما يعادله بالدينار (د.ك)', half: 1 },
       { k: 'note', t: 'text', l: 'ملاحظات' }],
       title: function (d) { return d.desc || d.category; }, meta: function (d) { return [d.category]; },
-      val: function (d) { return { v: num(d.amount), cur: 1 }; } },
+      val: function (d) { return { v: num(d.amount), k: num(d.kwd), cur: 1 }; } },
     incoming: { label: 'وارد', hint: 'بذور، أسمدة، أعلاف، مستلزمات', fields: [
       { k: 'date', t: 'date', l: 'التاريخ', req: 1 },
       { k: 'category', t: 'select', l: 'الفئة', opts: function () { return INCATS; }, req: 1 },
@@ -515,7 +517,9 @@
       { k: 'qty', t: 'qty', l: 'الكمية', req: 1, half: 1 },
       { k: 'unit', t: 'select', l: 'الوحدة', opts: function () { return UNITS; }, half: 1 },
       { k: 'price', t: 'money', l: 'سعر الوحدة', req: 1 },
-      { k: 'paid', t: 'money', l: 'المدفوع للمورد' },
+      { k: 'paid', t: 'money', l: 'المدفوع للمورد (بالجنيه)' },
+      { k: 'rate', t: 'money', l: 'سعر الصرف وقت التسجيل (جنيه لكل دينار)', half: 1 },
+      { k: 'kwd', t: 'money', l: 'ما يعادله بالدينار (د.ك)', half: 1 },
       { k: 'note', t: 'text', l: 'ملاحظات' }],
       calc: function (d) { var t = num(d.qty) * num(d.price); return [['الإجمالي', t], ['المتبقي للمورد', t - num(d.paid)]]; },
       title: function (d) { return d.item; }, meta: function (d) { return [d.category, d.supplier, d.qty ? fmt(num(d.qty)) + ' ' + (d.unit || '') : '']; },
@@ -528,7 +532,9 @@
       { k: 'qty', t: 'qty', l: 'الكمية', req: 1, half: 1 },
       { k: 'unit', t: 'select', l: 'الوحدة', opts: function () { return UNITS; }, half: 1 },
       { k: 'price', t: 'money', l: 'سعر الوحدة', req: 1 },
-      { k: 'collected', t: 'money', l: 'المحصّل من العميل' },
+      { k: 'collected', t: 'money', l: 'المحصّل من العميل (بالجنيه)' },
+      { k: 'rate', t: 'money', l: 'سعر الصرف وقت التسجيل (جنيه لكل دينار)', half: 1 },
+      { k: 'kwd', t: 'money', l: 'ما يعادله بالدينار (د.ك)', half: 1 },
       { k: 'note', t: 'text', l: 'ملاحظات' }],
       calc: function (d) { var t = num(d.qty) * num(d.price); return [['إجمالي البيع', t], ['يدخل الصندوق الآن (المحصّل)', num(d.collected)], ['المتبقي على العميل', t - num(d.collected)]]; },
       title: function (d) { return d.product; }, meta: function (d) { return [SRC[srcOf(d)], d.customer, d.qty ? fmt(num(d.qty)) + ' ' + (d.unit || '') : '']; },
@@ -561,20 +567,24 @@
       { k: 'allow', t: 'money', l: 'بدلات / مكافآت', half: 1 },
       { k: 'ded', t: 'money', l: 'خصومات / سلف', half: 1 },
       { k: 'paid', t: 'select', l: 'تم الصرف؟', opts: function () { return ['yes|نعم', 'no|لا']; }, req: 1 },
+      { k: 'rate', t: 'money', l: 'سعر الصرف وقت الصرف (جنيه لكل دينار)', half: 1 },
+      { k: 'kwd', t: 'money', l: 'ما يعادله بالدينار (د.ك)', half: 1 },
       { k: 'note', t: 'text', l: 'ملاحظات' }],
       calc: function (d) { return [['الصافي', netOf(d)]]; },
       title: function (d) { return d.worker; }, meta: function (d) { return [d.job, d.paid === 'yes' ? 'مصروف' + (d.paidDate ? ' ' + d.paidDate : '') : 'لم يُصرف']; },
-      val: function (d) { return { v: netOf(d), cur: 1, cls: d.paid === 'yes' ? 'good' : '', sub: d.paid === 'yes' ? 'تم الصرف' : 'لم يُصرف' }; } },
+      val: function (d) { return { v: netOf(d), k: num(d.kwd), cur: 1, cls: d.paid === 'yes' ? 'good' : '', sub: d.paid === 'yes' ? 'تم الصرف' : 'لم يُصرف' }; } },
     debts: { label: 'مديونية', hint: 'ديون على المزرعة ومستحقات لدى الغير', fields: [
       { k: 'date', t: 'date', l: 'التاريخ', req: 1 },
       { k: 'kind', t: 'select', l: 'النوع', opts: function () { return ['onfarm|دين على المزرعة', 'tofarm|مستحق لدى الغير']; }, req: 1 },
       { k: 'party', t: 'text', l: 'الجهة / الاسم', req: 1 },
-      { k: 'amount', t: 'money', l: 'المبلغ', req: 1 },
+      { k: 'amount', t: 'money', l: 'المبلغ بالجنيه', req: 1 },
+      { k: 'rate', t: 'money', l: 'سعر الصرف وقت التسجيل (جنيه لكل دينار)', half: 1 },
+      { k: 'kwd', t: 'money', l: 'ما يعادله بالدينار (د.ك)', half: 1 },
       { k: 'status', t: 'select', l: 'الحالة', opts: function () { return ['unpaid|غير مدفوع', 'paid|مدفوع']; }, req: 1 },
       { k: 'paidDate', t: 'date', l: 'تاريخ السداد / التحصيل' },
       { k: 'note', t: 'text', l: 'ملاحظات' }],
       title: function (d) { return d.party; }, meta: function (d) { return [d.kind === 'tofarm' ? 'مستحق لدى الغير' : 'دين على المزرعة', d.status === 'paid' ? 'مدفوع' + (d.paidDate ? ' ' + d.paidDate : '') : 'غير مدفوع', d.note]; },
-      val: function (d) { return { v: num(d.amount), cur: 1, cls: d.status === 'paid' ? 'good' : 'bad', sub: d.status === 'paid' ? (d.kind === 'tofarm' ? 'تم التحصيل' : 'تم السداد') : 'غير مدفوع' }; } }
+      val: function (d) { return { v: num(d.amount), k: num(d.kwd), cur: 1, cls: d.status === 'paid' ? 'good' : 'bad', sub: d.status === 'paid' ? (d.kind === 'tofarm' ? 'تم التحصيل' : 'تم السداد') : 'غير مدفوع' }; } }
   };
   TYPES.outgoing.label = 'بيع'; var TYPE_KEYS = ['funding', 'expenses', 'incoming', 'outgoing', 'production', 'waste', 'payroll', 'debts'];
 
@@ -609,6 +619,15 @@
     c.debtPaidOut = sum(dOn, function (x) { return x.status === 'paid' ? num(x.amount) : 0; });
     c.debtIn = sum(dTo, function (x) { return x.status === 'paid' ? num(x.amount) : 0; });
     c.paidCosts = c.exp + c.incPaid + c.salPaid + c.debtPaidOut;
+    c.expK = sum(S.expenses, function (x) { return num(x.kwd); }); c.incPaidK = sum(S.incoming, function (x) { return num(x.kwd); });
+    c.salPaidK = sum(S.payroll, function (x) { return x.paid === 'yes' ? num(x.kwd) : 0; }); c.collectedK = sum(S.outgoing, function (x) { return num(x.kwd); });
+    c.debtPaidOutK = sum(dOn, function (x) { return x.status === 'paid' ? num(x.kwd) : 0; }); c.debtInK = sum(dTo, function (x) { return x.status === 'paid' ? num(x.kwd) : 0; });
+    c.colSrcK = { animals: 0, land: 0, other: 0 }; S.outgoing.forEach(function (x) { c.colSrcK[srcOf(x)] += num(x.kwd); });
+    var eck = {}; S.expenses.forEach(function (x) { var k = x.category || 'أخرى'; eck[k] = (eck[k] || 0) + num(x.kwd); });
+    c.expCat.forEach(function (e) { e.k = eck[e.n] || 0; });
+    c.gapsOut = S.expenses.filter(function (x) { return num(x.amount) > 0 && !(num(x.kwd) > 0); }).length + S.incoming.filter(function (x) { return num(x.paid) > 0 && !(num(x.kwd) > 0); }).length +
+      S.payroll.filter(function (x) { return x.paid === 'yes' && netOf(x) > 0 && !(num(x.kwd) > 0); }).length + S.outgoing.filter(function (x) { return num(x.collected) > 0 && !(num(x.kwd) > 0); }).length +
+      S.debts.filter(function (x) { return !isTr(x) && x.status === 'paid' && num(x.amount) > 0 && !(num(x.kwd) > 0); }).length;
     var ps = partners(), tot = 0;
     c.p = ps.map(function (p) {
       var funded = sum(S.funding, function (x) { return x.partner === p.name ? num(x.amount) : 0; });
@@ -647,6 +666,7 @@
     var withK = S.funding.filter(function (x) { return num(x.kwd) > 0; });
     c.avgRate = sum(withK, function (x) { return num(x.amount); }) / (sum(withK, function (x) { return num(x.kwd); }) || 1);
     if (!withK.length) c.avgRate = 0;
+    c.cashK = c.fundingKwd + c.debtInK + c.collectedK - (c.expK + c.incPaidK + c.salPaidK + c.debtPaidOutK);
     // products
     var names = {};
     ['production', 'outgoing', 'waste'].forEach(function (k) { S[k].forEach(function (x) { if (x.product) names[x.product] = 1; }); });
@@ -717,8 +737,9 @@
   }
   function viewHome(c) {
     if (!state.settings) return state.loaded.settings ? viewSetupNeeded() : '<div class="empty">جارٍ التحميل…</div>';
-    var h = reqBanner() + backupReminder() + activityBanner() + '<div class="hero"><div class="lbl">رصيد صندوق المزرعة الآن</div><div class="big">' + N(c.cash) + '<small>' + esc(cur()) + '</small></div>' +
-      '<div class="row"><span>إجمالي التمويل <b>' + (c.fundingKwd > 0 ? fmtN(c.fundingKwd, 3) + ' د.ك ≈ ' : '') + N(c.funding) + ' ' + esc(cur()) + '</b></span><span>المحصّل من المبيعات <b>' + N(c.collected) + '</b></span></div></div>';
+    var h = reqBanner() + backupReminder() + activityBanner() + '<div class="hero"><div class="lbl">رصيد صندوق المزرعة الآن</div><div class="big">' + (c.fundingKwd > 0 ? '<span class="num">' + (c.cashK < 0 ? '-' : '') + fmtN(Math.abs(c.cashK), 3) + '</span><small>د.ك</small>' : N(c.cash) + '<small>' + esc(cur()) + '</small>') + '</div>' +
+      (c.fundingKwd > 0 ? '<div style="font-size:15px;opacity:.9;margin-top:2px">' + N(c.cash) + ' ' + esc(cur()) + '</div>' : '') +
+      '<div class="row"><span>إجمالي التمويل <b>' + (c.fundingKwd > 0 ? fmtN(c.fundingKwd, 3) + ' د.ك' : N(c.funding) + ' ' + esc(cur())) + '</b>' + (c.fundingKwd > 0 ? ' <small>(' + N(c.funding) + ' ' + esc(cur()) + ')</small>' : '') + '</span><span>المحصّل من المبيعات <b>' + (c.collectedK > 0 ? fmtN(c.collectedK, 3) + ' د.ك' : N(c.collected)) + '</b></span></div>' + (c.gapsOut > 0 ? '<div style="font-size:12px;opacity:.85;margin-top:8px">' + c.gapsOut + ' سجل بلا مقابل بالدينار فلا يدخل في رصيد الدينار.</div>' : '') + '</div>';
     if (totalRecords() === 0) h += '<div class="note" style="margin-top:12px">لا توجد سجلات بعد. اضغط زر <b>+</b> وابدأ بتسجيل تمويل كل شريك.</div>';
     h += '<div class="grid">' +
       salaryStatus(c) +
@@ -760,7 +781,7 @@
   function trHistory() {
     var L = trList(); if (!L.length) return '';
     return '<h2>التحويلات المسجّلة</h2><div class="stack">' + L.map(function (x) {
-      return '<div class="card"><div class="prow"><span><b>' + esc(x.from) + '</b> حوّل إلى <b>' + esc(x.to) + '</b><div class="small muted"><span class="num">' + esc(x.date || '') + '</span></div></span><b>' + N(num(x.amount)) + (num(x.kwd) > 0 ? '<div class="small muted" style="font-weight:400">' + kw(num(x.kwd)) + '</div>' : '') + '</b></div>' +
+      return '<div class="card"><div class="prow"><span><b>' + esc(x.from) + '</b> حوّل إلى <b>' + esc(x.to) + '</b><div class="small muted"><span class="num">' + esc(x.date || '') + '</span></div></span><b>' + (num(x.kwd) > 0 ? kw(num(x.kwd)) + '<div class="small muted" style="font-weight:400">' + N(num(x.amount)) + ' ' + esc(cur()) + '</div>' : N(num(x.amount))) + '</b></div>' +
         (viewer() ? '' : '<button class="paybtn" style="margin-top:10px;background:var(--bad-soft);color:var(--bad);border-color:var(--bad)" data-a="trdel" data-id="' + esc(x.id) + '">إلغاء التحويل</button>') + '</div>';
     }).join('') + '</div><p class="small muted">التحويلات بين الشركاء لا تؤثر على رصيد الصندوق، وتُخصم من «له / عليه» فقط.</p>';
   }
@@ -802,10 +823,15 @@
   function kw(v) { return fmtN(Math.abs(v), 3) + ' د.ك'; }
   function kwRow(label, v, cls, t) { return '<div' + (t ? ' class="t"' : '') + '><span' + (t ? '' : ' class="muted"') + '>' + label + '</span><span' + (cls ? ' class="' + cls + '"' : '') + '>' + kw(v) + '</span></div>'; }
   function gapsNote(c) { return c.gaps > 0 ? '<p class="small muted">يوجد ' + c.gaps + ' تمويل مسجّل بلا مقابل بالدينار، فلا يدخل في أرقام الدينار. افتحه وأضف المبلغ بالدينار وسعر الصرف.</p>' : ''; }
-  function dv(egp, kwd, cls) { return '<span class="dv ' + (cls || '') + '">' + N(egp) + (kwd != null && Math.abs(kwd) > 0.0005 ? '<small>' + kw(kwd) + '</small>' : '') + '</span>'; }
+  function dv(egp, kwd, cls) {
+    if (kwd != null && Math.abs(kwd) > 0.0005) return '<span class="dv ' + (cls || '') + '"><span class="num">' + fmtN(Math.abs(kwd), 3) + ' د.ك</span><small>' + fmt(Math.abs(egp)) + ' ' + esc(cur()) + '</small></span>';
+    return '<span class="dv ' + (cls || '') + '">' + N(egp) + '</span>';
+  }
   function resBox(p) {
     var w = p.diff > 0.005 ? 'له' : p.diff < -0.005 ? 'عليه' : 'متساوٍ', cls = p.diff > 0.005 ? 'good' : p.diff < -0.005 ? 'bad' : 'muted';
-    return '<span class="res ' + cls + '">' + (w === 'متساوٍ' ? w : w + ' ' + N(Math.abs(p.diff))) + (Math.abs(p.diffKwd) > 0.0005 && w !== 'متساوٍ' ? '<small>' + kw(p.diffKwd) + '</small>' : '') + '</span>';
+    if (w === 'متساوٍ') return '<span class="res muted">متساوٍ</span>';
+    var big = Math.abs(p.diffKwd) > 0.0005 ? '<span class="num">' + fmtN(Math.abs(p.diffKwd), 3) + ' د.ك</span><small>' + fmt(Math.abs(p.diff)) + ' ' + esc(cur()) + '</small>' : N(Math.abs(p.diff));
+    return '<span class="res ' + cls + '">' + w + ' ' + big + '</span>';
   }
   function pairVal(t) { return N(t.egp) + (t.kwd > 0.0005 ? ' <span class="small muted">· ' + fmtN(t.kwd, 3) + ' د.ك</span>' : ''); }
   function pairLines(p) {
@@ -861,24 +887,23 @@
       '<p class="small muted" style="margin:0 0 8px">' + (tr > 0 ? 'آخر تحديث للسعر: ' + esc(state.settings.rateDate || '') : 'اكتب سعر اليوم ليظهر ما يقابل كل تحويل بالدينار الكويتي.') + '</p>' +
       '<div class="err" id="rateerr" role="alert"></div><button type="submit" class="btn ghost" style="margin-top:0">حفظ سعر اليوم</button></form></div>';
     if (!c.transfers.length) h += '<div class="card empty" style="margin-top:12px"><b>لا توجد تحويلات مطلوبة</b>الحسابات متساوية بين الشركاء حاليًا.</div>';
-    else h += '<div class="stack" style="margin-top:12px">' + c.transfers.map(function (t) { return '<div class="card"><div class="prow"><span><b>' + esc(t.from) + '</b> يحوّل إلى <b>' + esc(t.to) + '</b></span><b>' + N(t.a) + ' <span class="small muted">' + esc(cur()) + '</span>' + (tr > 0 ? '<div class="small muted" style="font-weight:400">≈ ' + fmtN(t.a / tr, 3) + ' د.ك</div>' : '') + '</b></div>' + (viewer() ? '' : '<button class="paybtn" style="margin-top:10px" data-a="trdo" data-f="' + esc(t.from) + '" data-t="' + esc(t.to) + '" data-v="' + (Math.round(t.a * 100) / 100) + '">تم التحويل</button>') + '</div>'; }).join('') + '</div>';
+    else h += '<div class="stack" style="margin-top:12px">' + c.transfers.map(function (t) { return '<div class="card"><div class="prow"><span><b>' + esc(t.from) + '</b> يحوّل إلى <b>' + esc(t.to) + '</b></span><b>' + (tr > 0 ? fmtN(t.a / tr, 3) + ' د.ك<div class="small muted" style="font-weight:400">' + N(t.a) + ' ' + esc(cur()) + '</div>' : N(t.a) + ' <span class="small muted">' + esc(cur()) + '</span>') + '</b></div>' + (viewer() ? '' : '<button class="paybtn" style="margin-top:10px" data-a="trdo" data-f="' + esc(t.from) + '" data-t="' + esc(t.to) + '" data-v="' + (Math.round(t.a * 100) / 100) + '">تم التحويل</button>') + '</div>'; }).join('') + '</div>';
     h += trHistory();
     var src = Object.keys(SRC).filter(function (k) { return c.colSrc[k] > 0.005; });
-    function row(l, v, cls, sub) { return '<div><span class="' + (sub ? 'muted small' : '') + '">' + l + '</span><span class="' + (cls || '') + '">' + v + '</span></div>'; }
+    function row(l, e, k, cls) { return '<div><span>' + l + '</span>' + dv(e, k, cls) + '</div>'; }
     h += '<h2>حركة صندوق المزرعة</h2><div class="card"><div class="lines" style="margin-top:0">' +
       '<div class="sec" style="margin:0;border:0;padding:0">يدخل الصندوق</div>' +
-      '<div><span>تمويل الشركاء</span>' + dv(c.funding, c.fundingKwd > 0 ? c.fundingKwd : null, 'good') + '</div>' +
-      (c.avgRate > 0 ? row('متوسط سعر الصرف', fmtN(c.avgRate, 3), '', 1) : '') +
-      src.map(function (k) { return row('+ ' + SRC[k] + ' (محصّل)', N(c.colSrc[k]), 'good'); }).join('') +
-      (c.debtIn > 0.005 ? row('+ مستحقات تم تحصيلها', N(c.debtIn), 'good') : '') +
+      row('تمويل الشركاء', c.funding, c.fundingKwd, 'good') +
+      src.map(function (k) { return row('+ ' + SRC[k] + ' (محصّل)', c.colSrc[k], c.colSrcK[k], 'good'); }).join('') +
+      (c.debtIn > 0.005 ? row('+ مستحقات تم تحصيلها', c.debtIn, c.debtInK, 'good') : '') +
       '<div class="sec">يخرج من الصندوق</div>' +
-      c.expCat.map(function (e) { return row('− ' + esc(e.n), N(e.v), 'bad'); }).join('') +
-      (c.incPaid > 0.005 ? row('− مشتريات الوارد (المدفوع)', N(c.incPaid), 'bad') : '') +
-      (c.salPaid > 0.005 ? row('− رواتب مصروفة', N(c.salPaid), 'bad') : '') +
-      (c.debtPaidOut > 0.005 ? row('− ديون تم سدادها', N(c.debtPaidOut), 'bad') : '') +
-      '<div class="t"><span>رصيد الصندوق (' + esc(cur()) + ')</span><span>' + N(c.cash) + '</span></div>' +
-      (c.avgRate > 0 ? row('ما يعادله بالدينار (بمتوسط سعر التمويل)', '<span dir="ltr">' + fmtN(c.cash / c.avgRate, 3) + '</span> د.ك', '', 1) : '') + '</div></div>' +
-      '<p class="small muted">التمويل بالدينار مع ما يعادله بالجنيه وقت التسجيل، وكل الصرف بالجنيه. المبيعات تدخل الصندوق بقدر ما تم تحصيله فقط.</p>';
+      c.expCat.map(function (e) { return row('− ' + esc(e.n), e.v, e.k, 'bad'); }).join('') +
+      (c.incPaid > 0.005 ? row('− مشتريات الوارد (المدفوع)', c.incPaid, c.incPaidK, 'bad') : '') +
+      (c.salPaid > 0.005 ? row('− رواتب مصروفة', c.salPaid, c.salPaidK, 'bad') : '') +
+      (c.debtPaidOut > 0.005 ? row('− ديون تم سدادها', c.debtPaidOut, c.debtPaidOutK, 'bad') : '') +
+      '<div class="t"><span>رصيد الصندوق</span>' + dv(c.cash, c.cashK) + '</div></div></div>' +
+      (c.gapsOut > 0 ? '<p class="small muted">يوجد ' + c.gapsOut + ' سجل بلا مقابل بالدينار، فلا يدخل في أرقام الدينار. افتحه وأضف ما يعادله بالدينار وسعر الصرف وقت التسجيل.</p>' : '') +
+      '<p class="small muted">كل مبلغ يُسجَّل بسعر الصرف وقت تسجيله، ولا يوجد سعر موحّد على كل السجلات. المبيعات تدخل الصندوق بقدر ما تم تحصيله فقط.</p>';
     return h;
   }
   function viewRecords() {
@@ -895,6 +920,7 @@
     h += '<div class="stack">' + rows.map(function (d) {
       var v = T.val(d), meta = (T.meta(d) || []).filter(Boolean).join(' · ');
       var vt = N(v.v) + (v.unit ? ' <span class="small">' + esc(v.unit) + '</span>' : '');
+      if (v.k > 0.0005) { vt = '<span class="num">' + fmtN(v.k, 3) + '</span> <span class="small">د.ك</span>'; v = Object.assign({}, v, { sub: fmt(v.v) + ' ' + cur() + (v.sub ? ' · ' + v.sub : '') }); }
       var btn = '<button class="rec" data-a="' + (viewer() ? 'noop' : 'open') + '" data-t="' + t + '" data-id="' + esc(d.id) + '"><span class="l"><span class="t">' + esc(T.title(d)) + '</span><br><span class="m"><span class="num">' + esc(d.date || '') + '</span>' + (meta ? ' · ' + esc(meta) : '') + '</span></span>' +
         '<span class="r ' + (v.cls || '') + '">' + vt + (v.sub ? '<small>' + esc(v.sub) + '</small>' : '') + '</span></button>';
       if (t === 'payroll' && d.paid !== 'yes' && !viewer()) return '<div class="stack" style="gap:6px">' + btn + '<button class="paybtn" data-a="pay" data-id="' + esc(d.id) + '">' + (state.isAdmin ? 'تسجيل صرف الراتب' : 'طلب صرف الراتب') + '</button></div>';
@@ -1420,8 +1446,8 @@
     if (cur_edit.type === 'funding' && ev && ev.target && (ev.target.id === 'f_kwd' || ev.target.id === 'f_rate')) {
       var kw = num($('f_kwd').value), rt = num($('f_rate').value);
       if (kw > 0 && rt > 0) $('f_amount').value = String(Math.round(kw * rt * 100) / 100);
-    } else if (ev && ev.target && ['expenses', 'incoming', 'payroll', 'debts'].indexOf(cur_edit.type) >= 0 && ['f_amount', 'f_paid', 'f_base', 'f_allow', 'f_ded', 'f_rate', 'f_kwd'].indexOf(ev.target.id) >= 0) {
-      var ty = cur_edit.type, fd = readForm(ty), bs = ty === 'payroll' ? netOf(fd) : ty === 'incoming' ? num(fd.paid) : num(fd.amount);
+    } else if (ev && ev.target && ['expenses', 'incoming', 'payroll', 'debts', 'outgoing'].indexOf(cur_edit.type) >= 0 && ['f_amount', 'f_paid', 'f_collected', 'f_base', 'f_allow', 'f_ded', 'f_rate', 'f_kwd'].indexOf(ev.target.id) >= 0) {
+      var ty = cur_edit.type, fd = readForm(ty), bs = ty === 'payroll' ? netOf(fd) : ty === 'incoming' ? num(fd.paid) : ty === 'outgoing' ? num(fd.collected) : num(fd.amount);
       if (ev.target.id === 'f_kwd') { if (num(fd.kwd) > 0 && bs > 0) $('f_rate').value = String(Math.round(bs / num(fd.kwd) * 10000) / 10000); }
       else if (num(fd.rate) > 0 && bs > 0) $('f_kwd').value = String(Math.round(bs / num(fd.rate) * 1000) / 1000);
     } var T = TYPES[cur_edit.type], box = $('calc'); if (!box) return;
